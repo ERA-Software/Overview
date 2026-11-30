@@ -1,3 +1,4 @@
+from typing import Callable
 import scipy as sp
 from ERANataf import ERANataf
 
@@ -51,13 +52,17 @@ Output:
 * beta   : reliability index
 * alpha  : FORM sensitivity indices
 * Pf     : probability of failure
-
-
 ---------------------------------------------------------------------------
 """
 
-def FORM_fmincon(g, dg, distr:ERANataf, u0:float = 0.1, 
-                 tol:float = 1e-6, maxit:int = 500):
+def FORM_fmincon(
+    g: Callable,
+    distr: ERANataf,
+    dg: Callable | None=None,
+    u0: float=0.1,
+    tol: float=1e-6,
+    maxit: int=500
+) -> list:
 
     #  initial check if there exists a Nataf object
     if not(isinstance(distr, ERANataf)):
@@ -78,10 +83,8 @@ def FORM_fmincon(g, dg, distr:ERANataf, u0:float = 0.1,
     alg = 'SLSQP'
 
     #  minimize with constraints without analytical gradients
-    if dg == []:
-        
-        fd_grad = False
-        try:     
+    if dg is None:
+        try:
             # check if autograd works       
             dg = grad(g)
             test_dg = dg(distr.U2X(np.random.randn(1,d)))
@@ -93,18 +96,23 @@ def FORM_fmincon(g, dg, distr:ERANataf, u0:float = 0.1,
                 return grad.ravel()
         except:
             # use finite differences if autograd fails
-            fd_grad = True
-            epsil     = lambda gg: 1e-04 * np.maximum(np.abs(gg),1e-06)
-            dg      = lambda xg,ggg: (g( np.add( xg, np.diag(epsil(ggg)*np.ones(d)) ) ) - ggg) / epsil(ggg)
-        
+            def dg_fd(x):
+                x = np.asarray(x, dtype=float).ravel()
+                grad_x = np.zeros_like(x)
+    
+                for i in range(len(x)):
+                    h = 1e-10 * max(abs(x[i]), 1.0)
+                    dx = np.zeros_like(x)
+                    dx[i] = h
+                    grad_x[i] = (
+                        float(np.asarray(g(x + dx)).squeeze())
+                        - float(np.asarray(g(x - dx)).squeeze())
+                    ) / (2 * h)
+                return grad_x
+    
             def dgu(u):
-                [x, J] = distr.U2X(np.ravel(u), Jacobian = True)
-                
-                val = g(x)
-                derv = dg(x,np.ravel(val))
-                grad   = np.dot(J , derv )
-
-                return grad.ravel()
+                x, J = distr.U2X(np.ravel(u), Jacobian=True)
+                return (J @ dg_fd(x)).ravel()
         
         # Run the optimization function without the gradient information
         cons = ({'type': 'ineq', 'fun': lambda u: -H(u)})
@@ -112,7 +120,6 @@ def FORM_fmincon(g, dg, distr:ERANataf, u0:float = 0.1,
 
     #  minimize with constraints using analytical gradients dg
     else:
-        
         def dgu(u):
             [x, J] = distr.U2X(u, Jacobian = True)
             grad   = np.dot(J , dg(x))
@@ -132,11 +139,11 @@ def FORM_fmincon(g, dg, distr:ERANataf, u0:float = 0.1,
 
     # Compute the FORM alpha-coefficients
     #-dG_dU(u_star)./(norm(dG_dU(u_star),2));
-    alpha = dgu(np.ravel(u_star))/np.linalg.norm(dgu(np.ravel(u_star)),2)
+    #alpha = -dgu(np.ravel(u_star))/np.linalg.norm(dgu(np.ravel(u_star)),2)
+    alpha = u_star / beta
 
     # print results
     print('\n*scipy.optimize.minimize() with ', alg, ' Method\n')
     print(' ', it, ' iterations... Reliability index = ', beta, ' --- Failure probability = ', Pf, '\n\n')
 
-
-    return u_star, x_star, beta,alpha, Pf
+    return u_star, x_star, beta, alpha, Pf

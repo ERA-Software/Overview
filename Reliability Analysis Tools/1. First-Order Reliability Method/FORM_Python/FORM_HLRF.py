@@ -1,4 +1,5 @@
-import scipy as sp
+from typing import Callable
+import scipy.stats as sps
 from ERANataf import ERANataf
 
 try:
@@ -64,8 +65,14 @@ References:
 ---------------------------------------------------------------------------
 """
 
-def FORM_HLRF(g,dg,distr:ERANataf, u0:float = 0.1, 
-              tol:float = 1e-6, maxit:int = 500):
+def FORM_HLRF(
+    g: Callable,
+    distr: ERANataf,
+    dg: Callable | None=None,
+    u0: float=0.1,
+    tol: float=1e-6,
+    maxit: int=500
+) -> list:
 
     #  initial check if there exists a Nataf object
     if not(isinstance(distr, ERANataf)):
@@ -73,26 +80,32 @@ def FORM_HLRF(g,dg,distr:ERANataf, u0:float = 0.1,
 
     d = len(distr.Marginals)    # number of random variables (dimension)
 
-    # check if analytical gradients are passed in dg; if not, use finite differnces
-
-    fd_grad = False
-
-    if dg == []:
-        
+    # check if analytical gradients are passed in dg; if not, use finite differences
+    if dg is None:
         try:     
-            # check if autograd works       
+            # check if autograd works
             dg = grad(g)
             test_dg = dg(distr.U2X(np.random.randn(1,d)))
             del test_dg
         except:
             # use finite differences if autograd fails
-            fd_grad = True
-            epsil     = lambda gg: 1e-04 * np.maximum(np.abs(gg),1e-06)
-            dg      = lambda xg,ggg: (g( np.add( xg, np.diag(epsil(ggg)*np.ones(d)) ) ) - ggg) / epsil(ggg)
+            def dg(x):
+                x = np.asarray(x, dtype=float).ravel()
+                grad_x = np.zeros_like(x)
+    
+                for i in range(len(x)):
+                    h = 1e-10 * max(abs(x[i]), 1.0)
+                    dx = np.zeros_like(x)
+                    dx[i] = h
+                    grad_x[i] = (
+                        float(np.asarray(g(x + dx)).squeeze())
+                        - float(np.asarray(g(x - dx)).squeeze())
+                    ) / (2 * h)
+                return grad_x
 
     #  initialization
-    u     = u0*np.ones([maxit+2,d])
-    beta  = np.zeros(maxit)
+    u = u0*np.ones([maxit+2,d])
+    beta = np.zeros(maxit)
 
     #  HLRF method
     for k in range(maxit):
@@ -103,26 +116,19 @@ def FORM_HLRF(g,dg,distr:ERANataf, u0:float = 0.1,
         H_uk = g(xk)
 
         # 2. evaluate LSF gradient at point u_k and direction cosines
-
-        if fd_grad:
-            DH_uk      = np.dot( J, dg(xk,H_uk) )
-        else:
-            DH_uk      = np.dot( J , dg(xk) ) 
-    
+        DH_uk = np.dot( J, dg(xk) )
         norm_DH_uk = np.linalg.norm(DH_uk,2)
 
         if np.isnan(norm_DH_uk):
             raise RuntimeError("The Jacobian is a nan value. Check the inputs!")
-        
 
-        alpha      = DH_uk/norm_DH_uk
-        alpha      = alpha.ravel()
+        alpha = - (DH_uk / norm_DH_uk).ravel()
 
-        # 3. calculate beta
-        beta[k] = - u[k,:] @ alpha + H_uk/norm_DH_uk
+        # 3. Calculate beta
+        beta[k] = u[k, :] @ alpha + H_uk / norm_DH_uk
 
-        # 4. calculate u_{k+1}
-        u[k+1,:] = -beta[k]*alpha
+        # 4. Calculate u_{k+1}
+        u[k+1, :] = beta[k] * alpha
 
         # next iteration
         if (np.linalg.norm(u[k+1,:]-u[k,:]) <= tol):
@@ -134,8 +140,8 @@ def FORM_HLRF(g,dg,distr:ERANataf, u0:float = 0.1,
     # compute design point, reliability index and Pf
     u_star = u[-1,:]
     x_star = distr.U2X(u_star)
-    beta   = beta[k]
-    Pf     = sp.stats.norm.cdf(-beta)
+    beta = beta[k]
+    Pf = sps.norm.cdf(-beta)
 
     # print results
     print('\n*FORM with HLRF algorithm\n')
@@ -144,6 +150,5 @@ def FORM_HLRF(g,dg,distr:ERANataf, u0:float = 0.1,
     if not(abs(g(x_star)) <= 1e-6):
         print('Warning! HLRF may have converged to wrong value! The LSF of the design point is: ', g(x_star))
     print('\n')
-
 
     return u_star, x_star, beta, alpha, Pf 
