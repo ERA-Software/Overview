@@ -56,34 +56,18 @@ pi_pdf = ERANataf(pi_pdf, R)    # if you want to include dependence
 r = 5.26
 m = 1
 
-
-'''
-def g(u:np.ndarray)->np.ndarray:
-    # Reshape the array u
-    u_st = np.reshape(u,(-1,d))
-
-    # Generate output array
-    g_out = np.zeros((u_st.shape[0],1))
-
-    # Perform loop
-    for ii in range(u_st.shape[0]):
-        g_out[ii] = 1 - (np.sqrt(np.sum(u_st[ii,:]**2))/r)**2 -(u_st[ii,0]/r)*((1-(np.sqrt(np.sum(u_st[ii,:]**2))/r)**m)/(1+(np.sqrt(np.sum(u_st[ii,:]**2))/r)**m))
-    return np.ravel(g_out)
-'''
-
 g  = lambda u: 1 - (np.sqrt(np.sum(u**2))/r)**2 - (u[0]/r)*((1-(np.sqrt(np.sum(u**2))/r)**m)/(1+(np.sqrt(np.sum(u**2))/r)**m))
 dg = lambda u: np.array([(((u[0]**2 + u[1]**2)**(1/2)/r)**m - 1)/(r*(((u[0]**2 + u[1]**2)**(1/2)/r)**m + 1)) - (2*u[0])/r**2 + (m*u[0]**2*((u[0]**2 + u[1]**2)**(1/2)/r)**(m - 1))/(r**2*(u[0]**2 + u[1]**2)**(1/2)*(((u[0]**2 + u[1]**2)**(1/2)/r)**m + 1)) - (m*u[0]**2*((u[0]**2 + u[1]**2)**(1/2)/r)**(m - 1)*(((u[0]**2 + u[1]**2)**(1/2)/r)**m - 1))/(r**2*(u[0]**2 + u[1]**2)**(1/2)*(((u[0]**2 + u[1]**2)**(1/2)/r)**m + 1)**2), \
                           (m*u[0]*u[1]*((u[0]**2 + u[1]**2)**(1/2)/r)**(m - 1))/(r**2*(u[0]**2 + u[1]**2)**(1/2)*(((u[0]**2 + u[1]**2)**(1/2)/r)**m + 1)) - (2*u[1])/r**2 - (m*u[0]*u[1]*((u[0]**2 + u[1]**2)**(1/2)/r)**(m - 1)*(((u[0]**2 + u[1]**2)**(1/2)/r)**m - 1))/(r**2*(u[0]**2 + u[1]**2)**(1/2)*(((u[0]**2 + u[1]**2)**(1/2)/r)**m + 1)**2) ])
 
 ## OPC 1. FORM using Hasofer-Lind-Rackwitz-Fiessler algorithm HLRF (Ref.1 Pag.128)
-[u_star_hlrf, x_star_hlrf, beta_hlrf, alpha_hlrf, Pf_hlrf] = FORM_HLRF(g, [], pi_pdf)
+[u_star_hlrf, x_star_hlrf, beta_hlrf, alpha_hlrf, Pf_hlrf] = FORM_HLRF(g=g, distr=pi_pdf, dg=dg)
 
 # OPC 2. FORM using Python scipy.optimize.minimize()
-#[u_star_fmc, x_star_fmc, beta_fmc, alpha_fmc, Pf_fmc] = FORM_fmincon(g, [], pi_pdf)
+[u_star_fmc, x_star_fmc, beta_fmc, alpha_fmc, Pf_fmc] = FORM_fmincon(g=g, distr=pi_pdf, dg=None)
 
 # OPC 3. FORM using Python scipy.optimize.minimize() with analytical gradients
-[u_star_fmc, x_star_fmc, beta_fmc, alpha_fmc, Pf_fmc] = FORM_fmincon(g, [], pi_pdf)
-
+#[u_star_fmc, x_star_fmc, beta_fmc, alpha_fmc, Pf_fmc] = FORM_fmincon(g=g, distr=pi_pdf, dg=dg)
 
 # Implementation of sensitivity analysis
 

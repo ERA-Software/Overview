@@ -55,13 +55,13 @@ dg   = lambda x: np.tile(-1/np.sqrt(d),[d,1])
 ##  Solve the optimization problem of the First Order Reliability Method
 
 # OPC 1. FORM using Hasofer-Lind-Rackwitz-Fiessler algorithm HLRF (Ref.1 Pag.128)
-[u_star_hlrf, x_star_hlrf, beta_hlrf, alpha_hlrf, Pf_hlrf] = FORM_HLRF(g, dg, pi_pdf)
+[u_star_hlrf, x_star_hlrf, beta_hlrf, alpha_hlrf, Pf_hlrf] = FORM_HLRF(g=g, distr=pi_pdf, dg=dg)
 
 # OPC 2. FORM using Python scipy.optimize.minimize()
-[u_star_fmc, x_star_fmc, beta_fmc, alpha_fmc, Pf_fmc] = FORM_fmincon(g, [], pi_pdf)
+[u_star_fmc, x_star_fmc, beta_fmc, alpha_fmc, Pf_fmc] = FORM_fmincon(g=g, distr=pi_pdf, dg=None)
 
 # OPC 3. FORM using Python scipy.optimize.minimize() with analytical gradients
-#[u_star_fmc, x_star_fmc, beta_fmc, alpha_fmc, Pf_fmc] = FORM_fmincon(g, dg, pi_pdf)
+#[u_star_fmc, x_star_fmc, beta_fmc, alpha_fmc, Pf_fmc] = FORM_fmincon(g=g, distr=pi_pdf, dg=dg)
 
 
 ## Implementation of sensitivity analysis
@@ -74,13 +74,14 @@ compute_Sobol = True
 compute_EVPPI = True
 
 # using Hasofer-Lind-Rackwitz-Fiessler algorithm HLRF (Ref.1 Pag.128)
-[S_F1_hlrf, S_F1_T_hlrf, S_EVPPI] = FORM_Sensitivity(Pf_hlrf, pi_pdf, beta_hlrf, alpha_hlrf, 
-                                                     compute_Sobol, compute_EVPPI)
+[S_F1_hlrf, S_F1_T_hlrf, S_EVPPI] = FORM_Sensitivity(
+    Pf_hlrf, pi_pdf, beta_hlrf, alpha_hlrf, compute_Sobol, compute_EVPPI
+)
 
 # using MATLAB fmincon
-[S_F1_fmc, S_F1_T_fmc, S_EVPPI] = FORM_Sensitivity(Pf_fmc, pi_pdf, beta_fmc, alpha_fmc, 
-                                                   compute_Sobol, compute_EVPPI)
-
+[S_F1_fmc, S_F1_T_fmc, S_EVPPI] = FORM_Sensitivity(
+    Pf_fmc, pi_pdf, beta_fmc, alpha_fmc, compute_Sobol, compute_EVPPI
+)
 
 # Reference values
 # The reference values for the first order indices
